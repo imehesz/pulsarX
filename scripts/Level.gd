@@ -144,7 +144,7 @@ func _build_graph() -> void:
 	# player has to interact, and the CPU AI will manage its own.
 	for junction in _junctions:
 		junction.active_target_index = 0
-		junction._update_arrow()
+		# Note: arrows now rotate automatically, no need to call _update_arrow()
 
 
 func _draw_tracks() -> void:

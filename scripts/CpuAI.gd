@@ -31,6 +31,10 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(_claiming):
 			_claiming = null
 			return
+		# Stop claiming if junction is releasing
+		if _claiming.is_releasing:
+			_claiming = null
+			return
 		_claiming.cpu_claim(delta)
 		# Claim finished (ownership flipped to enemy) — stop channeling.
 		if _claiming.owner_faction == GameState.Faction.ENEMY:

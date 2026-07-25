@@ -34,3 +34,5 @@ func _arrive() -> void:
 	var node := target_node
 	if node.has_method("on_unit_arrived"):
 		node.on_unit_arrived(self)
+		# Unit is now handled by the node (absorbed by junction or processed by core)
+		# No need to do anything else here
