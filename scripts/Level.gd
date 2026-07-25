@@ -1,0 +1,187 @@
+extends Node2D
+class_name Level
+## Main scene. Builds the map graph (cores, junctions, tracks), wires up
+## routing, draws track lines, and watches for win/loss.
+
+const CoreScene := preload("res://scenes/Core.tscn")
+const JunctionScene := preload("res://scenes/Junction.tscn")
+
+# --- Map definition (positions in a 720x1280 portrait reference space) ---
+# Each core: id, position, faction, optional stat overrides.
+const CORES := [
+	{"id": "player", "pos": Vector2(360, 1100), "faction": GameState.Faction.PLAYER, "health": 30},
+	{"id": "enemy", "pos": Vector2(360, 180), "faction": GameState.Faction.ENEMY, "health": 30},
+	{"id": "neutral_w", "pos": Vector2(150, 640), "faction": GameState.Faction.NEUTRAL, "health": 15},
+	{"id": "neutral_e", "pos": Vector2(570, 640), "faction": GameState.Faction.NEUTRAL, "health": 15},
+]
+
+const JUNCTIONS := [
+	{"id": "j_mid", "pos": Vector2(360, 640)},
+	{"id": "j_nw", "pos": Vector2(200, 420)},
+	{"id": "j_ne", "pos": Vector2(520, 420)},
+	{"id": "j_sw", "pos": Vector2(200, 860)},
+	{"id": "j_se", "pos": Vector2(520, 860)},
+]
+
+# Directed edges. Units flow from "from" toward "to" when routed that way.
+# Cores push units to their outgoing targets; junctions pick one of their
+# connected_nodes as the active target.
+const EDGES := [
+	["player", "j_sw"],
+	["player", "j_se"],
+	["enemy", "j_nw"],
+	["enemy", "j_ne"],
+	["j_sw", "j_mid"],
+	["j_se", "j_mid"],
+	["j_nw", "j_mid"],
+	["j_ne", "j_mid"],
+	["j_sw", "neutral_w"],
+	["j_se", "neutral_e"],
+	["j_nw", "neutral_w"],
+	["j_ne", "neutral_e"],
+	["j_mid", "enemy"],
+	["j_mid", "player"],
+	["neutral_w", "j_mid"],
+	["neutral_e", "j_mid"],
+]
+
+var _nodes: Dictionary = {}  # id -> Core or Junction
+var _cores: Array[Core] = []
+var _junctions: Array[Junction] = []
+
+@onready var cores_container: Node2D = $Cores
+@onready var junctions_container: Node2D = $Junctions
+@onready var unit_pool: UnitPool = $Units/UnitPool
+@onready var tracks: Node2D = $Tracks
+@onready var hud: CanvasLayer = $UI
+
+
+func _ready() -> void:
+	_build_graph()
+	_draw_tracks()
+	for core in _cores:
+		core.faction_changed.connect(_on_core_faction_changed)
+	GameState.game_over.connect(_on_game_over)
+
+
+const TAP_RADIUS: float = 80.0  # whole circle + comfortable touch margin; world units
+var _held_junction: Junction = null
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var pressed := false
+	var released := false
+	var screen_pos := Vector2.ZERO
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		pressed = event.pressed
+		released = not event.pressed
+		screen_pos = event.position
+	elif event is InputEventScreenTouch:
+		pressed = event.pressed
+		released = not event.pressed
+		screen_pos = event.position
+	else:
+		return
+
+	if pressed:
+		var world_pos := _screen_to_world(screen_pos)
+		_held_junction = _nearest_junction(world_pos)
+		if _held_junction != null:
+			_held_junction.begin_player_claim()
+	elif released and _held_junction != null:
+		_held_junction.cancel_player_claim()
+		_held_junction = null
+
+
+func _screen_to_world(screen_pos: Vector2) -> Vector2:
+	# Convert a viewport/screen position to this node's world coordinates,
+	# accounting for the stretch transform.
+	return get_viewport().get_canvas_transform().affine_inverse() * screen_pos
+
+
+func _nearest_junction(world_pos: Vector2) -> Junction:
+	var best: Junction = null
+	var best_dist := TAP_RADIUS
+	for j in _junctions:
+		var d := j.global_position.distance_to(world_pos)
+		if d < best_dist:
+			best_dist = d
+			best = j
+	return best
+
+
+func _build_graph() -> void:
+	for def in CORES:
+		var core: Core = CoreScene.instantiate()
+		core.name = def["id"]
+		core.position = def["pos"]
+		core.faction = def["faction"]
+		core.start_health = def.get("health", 20)
+		core.max_health = max(core.max_health, core.start_health)
+		cores_container.add_child(core)
+		core.setup(unit_pool)
+		_nodes[def["id"]] = core
+		_cores.append(core)
+
+	for def in JUNCTIONS:
+		var junction: Junction = JunctionScene.instantiate()
+		junction.name = def["id"]
+		junction.position = def["pos"]
+		junctions_container.add_child(junction)
+		_nodes[def["id"]] = junction
+		_junctions.append(junction)
+
+	# Wire outgoing connections.
+	for edge in EDGES:
+		var from_node: Node2D = _nodes[edge[0]]
+		var to_node: Node2D = _nodes[edge[1]]
+		if from_node is Core:
+			from_node.outgoing_targets.append(to_node)
+		elif from_node is Junction:
+			from_node.connected_nodes.append(to_node)
+
+	# Initial junction directions: point away from the player's side so the
+	# player has to interact, and the CPU AI will manage its own.
+	for junction in _junctions:
+		junction.active_target_index = 0
+		junction._update_arrow()
+
+
+func _draw_tracks() -> void:
+	for edge in EDGES:
+		var line := Line2D.new()
+		line.points = [_nodes[edge[0]].position, _nodes[edge[1]].position]
+		line.default_color = Color(1, 1, 1, 0.15)
+		line.width = 3.0
+		tracks.add_child(line)
+
+
+func _on_core_faction_changed(_core: Core) -> void:
+	_check_game_over()
+
+
+func _check_game_over() -> void:
+	var player_alive := false
+	var enemy_alive := false
+	for core in _cores:
+		if core.faction == GameState.Faction.PLAYER:
+			player_alive = true
+		elif core.faction == GameState.Faction.ENEMY:
+			enemy_alive = true
+	if not player_alive:
+		GameState.game_over.emit(GameState.Faction.ENEMY)
+	elif not enemy_alive:
+		GameState.game_over.emit(GameState.Faction.PLAYER)
+
+
+func _on_game_over(winner: int) -> void:
+	AudioManager.play_sfx("game_win" if winner == GameState.Faction.PLAYER else "game_lose")
+	hud.show_game_over(winner)
+
+
+func get_cores() -> Array[Core]:
+	return _cores
+
+
+func get_junctions() -> Array[Junction]:
+	return _junctions
