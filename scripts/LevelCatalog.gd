@@ -66,6 +66,99 @@ const _LEVEL1 := {
 	"tutorial": true,
 }
 
+# --- Level 2: same two cores, two junctions (left + right). CPU still does
+# --- not claim; teaches claiming multiple junctions. ---
+const _LEVEL2 := {
+	"name": "LEVEL 2",
+	"cores": [
+		{"id": "player", "pos": Vector2(360, 1100), "faction": GameState.Faction.PLAYER, "health": 30},
+		{"id": "enemy", "pos": Vector2(360, 180), "faction": GameState.Faction.ENEMY, "health": 25, "max_health": 25, "regen": 0.0},
+	],
+	"junctions": [
+		{"id": "j_left", "pos": Vector2(200, 640)},
+		{"id": "j_right", "pos": Vector2(520, 640)},
+	],
+	"edges": [
+		["player", "j_left"],
+		["player", "j_right"],
+		["enemy", "j_left"],
+		["enemy", "j_right"],
+		["j_left", "enemy"],
+		["j_left", "player"],
+		["j_right", "enemy"],
+		["j_right", "player"],
+	],
+	"cpu_claims": false,
+	"tutorial": false,
+	"multi_claim_hint": true,
+}
+
+# --- Level 3: Level 2 layout plus a neutral core in the middle. Capturing it
+# --- gives a forward spawn point. CPU still does not claim junctions. ---
+const _LEVEL3 := {
+	"name": "LEVEL 3",
+	"cores": [
+		{"id": "player", "pos": Vector2(360, 1100), "faction": GameState.Faction.PLAYER, "health": 30},
+		{"id": "enemy", "pos": Vector2(360, 180), "faction": GameState.Faction.ENEMY, "health": 25, "max_health": 25, "regen": 0.0},
+		{"id": "neutral_mid", "pos": Vector2(360, 640), "faction": GameState.Faction.NEUTRAL, "health": 15},
+	],
+	"junctions": [
+		{"id": "j_left", "pos": Vector2(200, 640)},
+		{"id": "j_right", "pos": Vector2(520, 640)},
+	],
+	"edges": [
+		["player", "j_left"],
+		["player", "j_right"],
+		["enemy", "j_left"],
+		["enemy", "j_right"],
+		["j_left", "neutral_mid"],
+		["j_left", "enemy"],
+		["j_left", "player"],
+		["j_right", "neutral_mid"],
+		["j_right", "enemy"],
+		["j_right", "player"],
+		["neutral_mid", "j_left"],
+		["neutral_mid", "j_right"],
+	],
+	"cpu_claims": false,
+	"tutorial": false,
+	"timed_hint": {"text": "You can also grab\nmultiple cores", "duration": 8.0},
+}
+
+# --- Level 4: same layout as Level 3, but the CPU owns the middle core from
+# --- the start (a forward spawn point). It still never claims junctions, so
+# --- the player wins by claiming junctions and overrunning the enemy cores. ---
+const _LEVEL4 := {
+	"name": "LEVEL 4",
+	"cores": [
+		{"id": "player", "pos": Vector2(360, 1100), "faction": GameState.Faction.PLAYER, "health": 30},
+		{"id": "enemy", "pos": Vector2(360, 180), "faction": GameState.Faction.ENEMY, "health": 25, "max_health": 25, "regen": 0.0},
+		{"id": "mid", "pos": Vector2(360, 640), "faction": GameState.Faction.ENEMY, "health": 25, "max_health": 25},
+	],
+	"junctions": [
+		{"id": "j_left", "pos": Vector2(200, 640)},
+		{"id": "j_right", "pos": Vector2(520, 640)},
+	],
+	"edges": [
+		["player", "j_left"],
+		["player", "j_right"],
+		["enemy", "j_left"],
+		["enemy", "j_right"],
+		["j_left", "mid"],
+		["j_left", "enemy"],
+		["j_left", "player"],
+		["j_right", "mid"],
+		["j_right", "enemy"],
+		["j_right", "player"],
+		["mid", "j_left"],
+		["mid", "j_right"],
+	],
+	"cpu_claims": false,
+	"tutorial": false,
+	"timed_hint": {"text": "Of course the opponents can\ndo the same! Good luck!", "duration": 8.0},
+	"music": "pulsarx_music_signals-drifting-away",
+}
+
 const _CLASSIC := {
 	"name": "CLASSIC",
 	"cores": _CLASSIC_CORES,
@@ -73,15 +166,18 @@ const _CLASSIC := {
 	"edges": _CLASSIC_EDGES,
 	"cpu_claims": true,
 	"tutorial": false,
+	"music": "pulsarx_music_signals-drifting-away",
 }
 
-## All 9 levels. Level 1 is the tutorial; the rest currently reuse the classic
-## map as a placeholder until their real layouts are designed.
+## All 9 levels. Levels 1–2 are tutorials; Level 3 adds a neutral middle core
+## (CPU passive); Level 4 is the same with the CPU claiming enabled; Level 5 is
+## the preserved original free-play map; the rest reuse it as a placeholder
+## until their real layouts are designed.
 const LEVELS: Array = [
 	_LEVEL1,
-	_CLASSIC,  # LEVEL 2 (placeholder = classic map)
-	_CLASSIC,  # LEVEL 3
-	_CLASSIC,  # LEVEL 4
+	_LEVEL2,
+	_LEVEL3,
+	_LEVEL4,
 	_CLASSIC,  # LEVEL 5
 	_CLASSIC,  # LEVEL 6
 	_CLASSIC,  # LEVEL 7

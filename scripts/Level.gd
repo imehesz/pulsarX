@@ -38,9 +38,13 @@ func _ready() -> void:
 		core.faction_changed.connect(_on_core_faction_changed)
 	GameState.game_over.connect(_on_game_over)
 	camera.make_current()
-	AudioManager.play_music("pulsarx_morning-space-whisper")
+	AudioManager.play_music(_def.get("music", "pulsarx_morning-space-whisper"))
 	if _def.get("tutorial", false):
 		_setup_tutorial_hint()
+	if _def.get("multi_claim_hint", false):
+		_setup_multi_claim_hint()
+	if _def.has("timed_hint"):
+		_setup_timed_hint(_def["timed_hint"])
 
 
 const TAP_RADIUS: float = 80.0  # whole circle + comfortable touch margin; world units
@@ -264,16 +268,80 @@ func _on_tutorial_claimed(_junction: Junction, faction: int) -> void:
 		_hint_line = null
 
 
-func _process(delta: float) -> void:
-	if _hint_label == null:
+# --- Multi-claim hint (Level 2): shown once after the player's first claim ---
+
+var _multi_hint_shown: bool = false
+
+func _setup_multi_claim_hint() -> void:
+	for junction in _junctions:
+		junction.claim_completed.connect(_on_multi_hint_claimed)
+
+
+func _on_multi_hint_claimed(junction: Junction, faction: int) -> void:
+	if faction != GameState.Faction.PLAYER or _multi_hint_shown:
 		return
-	_hint_time += delta
-	# Gentle float + glow pulse, same feel as the menu buttons.
-	_hint_label.position = _hint_base_pos + Vector2(0, sin(_hint_time * 2.0) * 8.0)
-	var t := (sin(_hint_time * 3.0) + 1.0) * 0.5
+	_multi_hint_shown = true
+	for j in _junctions:
+		if j.claim_completed.is_connected(_on_multi_hint_claimed):
+			j.claim_completed.disconnect(_on_multi_hint_claimed)
+	# Floating/glowing label near the just-claimed junction, same style as the
+	# Level 1 hint. Reuses _hint_label/_hint_base_pos so _process animates it.
+	_hint_label = Label.new()
+	_hint_label.text = "You can claim multiple\nJunction Points for faster win."
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_label.add_theme_font_size_override("font_size", 24)
+	_hint_label.add_theme_color_override("font_color", HINT_BLUE)
+	add_child(_hint_label)
+	_hint_base_pos = junction.position + Vector2(0, 110)
+	_hint_label.position = _hint_base_pos
+
+
+# --- Timed hint: a temporary centered message that fades out after N secs ---
+
+var _timed_label: Label = null
+var _timed_base_pos: Vector2 = Vector2.ZERO
+var _timed_elapsed: float = 0.0
+var _timed_duration: float = 0.0
+
+func _setup_timed_hint(cfg: Dictionary) -> void:
+	_timed_duration = cfg.get("duration", 8.0)
+	_timed_label = Label.new()
+	_timed_label.text = cfg.get("text", "")
+	_timed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_timed_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_timed_label.add_theme_font_size_override("font_size", 24)
+	_timed_label.add_theme_color_override("font_color", HINT_BLUE)
+	# Fixed box centered on the anchor point, so text stays centered regardless
+	# of line count. _animate_hint_label drives position from _timed_base_pos.
+	_timed_label.size = Vector2(560, 90)
+	_timed_base_pos = Vector2(360, 1280.0 / 3.0) - _timed_label.size / 2.0
+	add_child(_timed_label)
+	_timed_label.position = _timed_base_pos
+
+
+func _process(delta: float) -> void:
+	if _hint_label != null:
+		_hint_time += delta
+		_animate_hint_label(_hint_label, _hint_base_pos, _hint_time)
+	if _timed_label != null:
+		_timed_elapsed += delta
+		_animate_hint_label(_timed_label, _timed_base_pos, _timed_elapsed)
+		# Fade out over the final second, then remove.
+		var remaining := _timed_duration - _timed_elapsed
+		if remaining <= 0.0:
+			_timed_label.queue_free()
+			_timed_label = null
+		elif remaining < 1.0:
+			_timed_label.modulate.a = remaining
+
+
+# Shared gentle float + glow pulse, same feel as the menu buttons.
+func _animate_hint_label(label: Label, base_pos: Vector2, time: float) -> void:
+	label.position = base_pos + Vector2(0, sin(time * 2.0) * 8.0)
+	var t := (sin(time * 3.0) + 1.0) * 0.5
 	var c: Color = HINT_BLUE
 	c.a = lerpf(0.5, 1.0, t)
-	_hint_label.add_theme_color_override("font_color", c)
+	label.add_theme_color_override("font_color", c)
 
 
 func _on_core_faction_changed(_core: Core) -> void:

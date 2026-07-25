@@ -12,7 +12,7 @@ signal faction_changed(core: Core)
 @export var max_health: int = 50
 @export var start_health: int = 20
 @export var spawn_interval: float = 0.6      # seconds per unit
-@export var regeneration_rate: float = 1.0   # health per second (owned cores only)
+@export var regeneration_rate: float = 0.5   # health per second (owned cores only)
 @export var spawn_offset: float = 40.0       # distance from center where units appear
 
 var health: int = 0
