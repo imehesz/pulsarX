@@ -9,12 +9,14 @@ var target_node: Node2D = null  # Core or Junction
 var speed: float = GameState.UNIT_SPEED
 
 @onready var sprite: Sprite2D = $Sprite2D
+@onready var glow: Sprite2D = $Glow
 
 
 func setup(p_faction: int, p_target: Node2D) -> void:
 	faction = p_faction
 	target_node = p_target
 	sprite.modulate = GameState.FACTION_COLORS[faction]
+	glow.modulate = GameState.FACTION_COLORS[faction]
 
 
 func _process(delta: float) -> void:

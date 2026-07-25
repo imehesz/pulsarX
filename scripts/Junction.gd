@@ -219,10 +219,10 @@ func _check_release_alignment() -> void:
 	for i in range(connected_nodes.size()):
 		var target = connected_nodes[i]
 		var direction = (target.global_position - global_position).normalized()
-		var target_angle = rad_to_deg(direction.angle())
-		
+		var target_angle := fmod(rad_to_deg(direction.angle()) + 360.0, 360.0)
+
 		# Normalize angles to 0-360 range
-		var angle_diff = abs(_current_rotation - target_angle)
+		var angle_diff: float = abs(_current_rotation - target_angle)
 		if angle_diff > 180.0:
 			angle_diff = 360.0 - angle_diff
 		
@@ -236,9 +236,10 @@ func _start_release(target: Node2D, direction: Vector2) -> void:
 	is_releasing = true
 	release_target = target
 	release_direction = direction
-	
-	# Stop rotation
+
+	# Stop rotation — sync _current_rotation so there's no jump on resume
 	arrow.rotation = direction.angle()
+	_current_rotation = fmod(rad_to_deg(direction.angle()) + 360.0, 360.0)
 	
 	# Release owner's units
 	_release_owner_units()

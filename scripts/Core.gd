@@ -23,7 +23,13 @@ var outgoing_targets: Array[Node2D] = []
 var _regen_accum: float = 0.0
 var _unit_pool: Node = null
 
+# Per-core planet material (moon shader) so each can carry its own tint.
+var _planet_material: ShaderMaterial = null
+# Gentle spin, randomized per core (direction + speed).
+var _spin_speed: float = 0.0
+
 @onready var sprite: Sprite2D = $Sprite2D
+@onready var glow: Sprite2D = $Glow
 @onready var label: Label = $Label
 @onready var spawn_timer: Timer = $SpawnTimer
 
@@ -32,6 +38,8 @@ func _ready() -> void:
 	health = start_health
 	spawn_timer.wait_time = spawn_interval
 	spawn_timer.timeout.connect(_on_spawn_timer_timeout)
+	# Random direction (clockwise / counter-clockwise) and slight speed variety.
+	_spin_speed = (6.0 + randf() * 6.0) * (1.0 if randf() < 0.5 else -1.0)  # deg/sec
 	_refresh_visual()
 	_update_spawn_state()
 
@@ -41,6 +49,8 @@ func setup(pool: Node) -> void:
 
 
 func _process(delta: float) -> void:
+	# Gentle planet rotation — visible through the crater shading.
+	sprite.rotation_degrees += _spin_speed * delta
 	if faction == GameState.Faction.NEUTRAL:
 		return
 	if health < max_health and regeneration_rate > 0.0:
@@ -99,7 +109,21 @@ func _return_unit(unit: Unit) -> void:
 func _refresh_visual() -> void:
 	if not is_node_ready():
 		return
-	sprite.modulate = GameState.FACTION_COLORS[faction]
+	# Every core runs the planet shader; owned cores tint it by faction.
+	if _planet_material == null:
+		_planet_material = ShaderMaterial.new()
+		_planet_material.shader = preload("res://assets/shaders/moon.gdshader")
+		sprite.material = _planet_material
+	sprite.modulate = Color.WHITE  # shader owns the palette
+	if faction == GameState.Faction.NEUTRAL:
+		_planet_material.set_shader_parameter("use_tint", false)
+		glow.visible = false
+	else:
+		var c: Color = GameState.FACTION_COLORS[faction]
+		_planet_material.set_shader_parameter("use_tint", true)
+		_planet_material.set_shader_parameter("tint", Vector3(c.r, c.g, c.b))
+		glow.modulate = c
+		glow.visible = true
 	_update_label()
 
 

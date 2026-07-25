@@ -1,9 +1,21 @@
-[gd_scene load_steps=5 format=3 uid="uid://bqmhyfusmmdky"]
+[gd_scene load_steps=7 format=3 uid="uid://bqmhyfusmmdky"]
 
 [ext_resource type="Script" uid="uid://c0mfe5rf3j1i" path="res://scripts/Level.gd" id="1"]
 [ext_resource type="Script" uid="uid://ddqrakv3sbava" path="res://scripts/UnitPool.gd" id="2"]
 [ext_resource type="Script" uid="uid://yt46wuwqudvp" path="res://scripts/Hud.gd" id="3"]
 [ext_resource type="Script" uid="uid://dg27rpox281qf" path="res://scripts/CpuAI.gd" id="4"]
+[ext_resource type="Shader" uid="uid://46tmjw0f21s0" path="res://assets/shaders/space_spiral.gdshader" id="5"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
+shader = ExtResource("5")
+shader_parameter/time_scale = 0.02
+shader_parameter/spiral_tightness = 4.0
+shader_parameter/spiral_arms = 3.0
+shader_parameter/spiral_brightness = 0.08
+shader_parameter/star_density = 0.15
+shader_parameter/star_brightness = 0.12
+shader_parameter/spiral_color = Color(0.3, 0.2, 0.5, 1)
+shader_parameter/star_color = Color(0.8, 0.85, 1, 1)
 
 [node name="Level" type="Node2D"]
 script = ExtResource("1")
@@ -12,6 +24,7 @@ script = ExtResource("1")
 layer = -1
 
 [node name="Background" type="ColorRect" parent="BackgroundLayer"]
+material = SubResource("ShaderMaterial_bg")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

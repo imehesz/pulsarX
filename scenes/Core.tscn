@@ -1,15 +1,26 @@
-[gd_scene load_steps=4 format=3 uid="uid://pulsarx_core"]
+[gd_scene load_steps=5 format=3 uid="uid://pulsarx_core"]
 
 [ext_resource type="Script" path="res://scripts/Core.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/core.png" id="2"]
+[ext_resource type="Shader" path="res://assets/shaders/glow.gdshader" id="3"]
 
 [sub_resource type="CircleShape2D" id="1"]
 radius = 32.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_glow"]
+shader = ExtResource("3")
+shader_parameter/pulse_speed = 1.5
+shader_parameter/pulse_amount = 0.5
 
 [node name="Core" type="Area2D"]
 collision_layer = 1
 collision_mask = 0
 script = ExtResource("1")
+
+[node name="Glow" type="Sprite2D" parent="."]
+material = SubResource("ShaderMaterial_glow")
+texture = ExtResource("2")
+scale = Vector2(3, 3)
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
 texture = ExtResource("2")
