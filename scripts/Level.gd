@@ -54,6 +54,7 @@ var _junctions: Array[Junction] = []
 @onready var unit_pool: UnitPool = $Units/UnitPool
 @onready var tracks: Node2D = $Tracks
 @onready var hud: CanvasLayer = $UI
+@onready var camera: Camera2D = $Camera2D
 
 
 func _ready() -> void:
@@ -62,40 +63,129 @@ func _ready() -> void:
 	for core in _cores:
 		core.faction_changed.connect(_on_core_faction_changed)
 	GameState.game_over.connect(_on_game_over)
+	camera.make_current()
 
 
 const TAP_RADIUS: float = 80.0  # whole circle + comfortable touch margin; world units
 var _held_junction: Junction = null
 
+# --- Zoom & pan ---
+const ZOOM_STEP: float = 1.25  # 25% per step
+const ZOOM_MIN_LEVEL: int = -3
+const ZOOM_MAX_LEVEL: int = 3
+const DRAG_THRESHOLD: float = 15.0  # screen px before a drag becomes a pan
+const PAN_MARGIN: float = 200.0  # world units beyond map edge
+const REF_SIZE := Vector2(720, 1280)
+
+var _zoom_level: int = 0
+var _zoom_tween: Tween = null
+var _pointer_down: bool = false
+var _is_panning: bool = false
+var _drag_start_screen: Vector2 = Vector2.ZERO
+
 
 func _unhandled_input(event: InputEvent) -> void:
-	var pressed := false
-	var released := false
+	# --- Press / release ---
+	var is_press := false
+	var is_release := false
 	var screen_pos := Vector2.ZERO
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		pressed = event.pressed
-		released = not event.pressed
+		is_press = event.pressed
+		is_release = not event.pressed
 		screen_pos = event.position
 	elif event is InputEventScreenTouch:
-		pressed = event.pressed
-		released = not event.pressed
+		is_press = event.pressed
+		is_release = not event.pressed
 		screen_pos = event.position
-	else:
-		return
 
-	if pressed:
+	if is_press:
+		if _pointer_down:
+			return  # Ignore extra touches
+		_pointer_down = true
+		_is_panning = false
+		_drag_start_screen = screen_pos
 		var world_pos := _screen_to_world(screen_pos)
 		_held_junction = _nearest_junction(world_pos)
 		if _held_junction != null:
 			_held_junction.begin_player_claim()
-	elif released and _held_junction != null:
-		_held_junction.cancel_player_claim()
-		_held_junction = null
+		return
+
+	if is_release:
+		_pointer_down = false
+		if _held_junction != null:
+			_held_junction.cancel_player_claim()
+			_held_junction = null
+		_is_panning = false
+		return
+
+	# --- Drag / motion (pan) ---
+	var drag_relative := Vector2.ZERO
+	var drag_position := Vector2.ZERO
+	var is_drag := false
+	if event is InputEventMouseMotion and _pointer_down:
+		is_drag = true
+		drag_relative = event.relative
+		drag_position = event.position
+	elif event is InputEventScreenDrag:
+		is_drag = true
+		drag_relative = event.relative
+		drag_position = event.position
+
+	if not is_drag:
+		return
+
+	if not _is_panning:
+		if drag_position.distance_to(_drag_start_screen) > DRAG_THRESHOLD:
+			_is_panning = true
+			if _held_junction != null:
+				_held_junction.cancel_player_claim()
+				_held_junction = null
+
+	if _is_panning:
+		_pan_camera(drag_relative)
+
+
+func zoom_in() -> void:
+	_set_zoom_level(_zoom_level + 1)
+
+
+func zoom_out() -> void:
+	_set_zoom_level(_zoom_level - 1)
+
+
+func _set_zoom_level(level: int) -> void:
+	_zoom_level = clampi(level, ZOOM_MIN_LEVEL, ZOOM_MAX_LEVEL)
+	var target := pow(ZOOM_STEP, _zoom_level)
+	var target_vec := Vector2(target, target)
+	if _zoom_tween != null and _zoom_tween.is_valid():
+		_zoom_tween.kill()
+	_zoom_tween = create_tween()
+	_zoom_tween.tween_property(camera, "zoom", target_vec, 0.2) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var clamped := _get_clamped_position(camera.position, target)
+	_zoom_tween.parallel().tween_property(camera, "position", clamped, 0.2) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _pan_camera(screen_delta: Vector2) -> void:
+	var canvas_scale: Vector2 = get_viewport().get_canvas_transform().get_scale()
+	camera.position -= screen_delta / canvas_scale
+	camera.position = _get_clamped_position(camera.position, camera.zoom.x)
+
+
+func _get_clamped_position(pos: Vector2, p_zoom: float) -> Vector2:
+	var half := REF_SIZE / p_zoom / 2.0
+	var map_min := Vector2(-PAN_MARGIN, -PAN_MARGIN) + half
+	var map_max := REF_SIZE + Vector2(PAN_MARGIN, PAN_MARGIN) - half
+	var result := pos
+	result.x = 360.0 if map_min.x > map_max.x else clampf(pos.x, map_min.x, map_max.x)
+	result.y = 640.0 if map_min.y > map_max.y else clampf(pos.y, map_min.y, map_max.y)
+	return result
 
 
 func _screen_to_world(screen_pos: Vector2) -> Vector2:
 	# Convert a viewport/screen position to this node's world coordinates,
-	# accounting for the stretch transform.
+	# accounting for the stretch transform (which includes the camera).
 	return get_viewport().get_canvas_transform().affine_inverse() * screen_pos
 
 

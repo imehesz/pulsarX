@@ -1,13 +1,15 @@
 extends CanvasLayer
 class_name Hud
-## Responsive HUD: unit counts top bar, game-over overlay, restart button.
-## Uses anchors so it adapts to portrait and landscape.
+## Responsive HUD: unit counts top bar, game-over overlay, restart button,
+## zoom controls. Uses anchors so it adapts to portrait and landscape.
 
 @onready var player_count: Label = $TopBar/PlayerCount
 @onready var enemy_count: Label = $TopBar/EnemyCount
 @onready var game_over_panel: Control = $GameOver
 @onready var result_label: Label = $GameOver/Center/VBox/ResultLabel
 @onready var restart_button: Button = $GameOver/Center/VBox/RestartButton
+@onready var zoom_in_button: Button = $ZoomControls/ZoomInButton
+@onready var zoom_out_button: Button = $ZoomControls/ZoomOutButton
 
 var _level: Level
 
@@ -16,6 +18,8 @@ func _ready() -> void:
 	_level = get_parent() as Level
 	game_over_panel.visible = false
 	restart_button.pressed.connect(_on_restart_pressed)
+	zoom_in_button.pressed.connect(_level.zoom_in)
+	zoom_out_button.pressed.connect(_level.zoom_out)
 
 
 func _process(_delta: float) -> void:
