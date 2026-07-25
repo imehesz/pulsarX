@@ -11,13 +11,14 @@ config_version=5
 [application]
 
 config/name="PulsarX"
-run/main_scene="res://scenes/Level.tscn"
+run/main_scene="res://scenes/MainMenu.tscn"
 config/features=PackedStringArray("4.4", "Mobile")
 
 [autoload]
 
 GameState="*res://scripts/GameState.gd"
 AudioManager="*res://scripts/AudioManager.gd"
+Settings="*res://scripts/Settings.gd"
 
 [display]
 
@@ -26,6 +27,10 @@ window/size/viewport_height=1280
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
+
+[gui]
+
+theme/custom="res://assets/themes/default_theme.tres"
 
 [input_devices]
 

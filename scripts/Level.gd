@@ -64,6 +64,7 @@ func _ready() -> void:
 		core.faction_changed.connect(_on_core_faction_changed)
 	GameState.game_over.connect(_on_game_over)
 	camera.make_current()
+	AudioManager.play_music("pulsarx_morning-space-whisper")
 
 
 const TAP_RADIUS: float = 80.0  # whole circle + comfortable touch margin; world units

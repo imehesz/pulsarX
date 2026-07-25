@@ -1,0 +1,253 @@
+[gd_scene load_steps=4 format=3 uid="uid://pulsarx_main_menu"]
+
+[ext_resource type="Script" path="res://scripts/MainMenu.gd" id="1"]
+[ext_resource type="Shader" uid="uid://46tmjw0f21s0" path="res://assets/shaders/space_spiral.gdshader" id="2"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
+shader = ExtResource("2")
+shader_parameter/time_scale = 0.02
+shader_parameter/spiral_tightness = 4.0
+shader_parameter/spiral_arms = 3.0
+shader_parameter/spiral_brightness = 0.08
+shader_parameter/star_density = 0.15
+shader_parameter/star_brightness = 0.12
+shader_parameter/spiral_color = Color(0.3, 0.2, 0.5, 1)
+shader_parameter/star_color = Color(0.8, 0.85, 1, 1)
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_bg")
+color = Color(0.05, 0.05, 0.09, 1)
+
+[node name="Home" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Home"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="Title" type="Label" parent="Home/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 84
+text = "PulsarX"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="Home/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+
+[node name="PlayButton" type="Button" parent="Home/VBox"]
+custom_minimum_size = Vector2(320, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "PLAY"
+
+[node name="SettingsButton" type="Button" parent="Home/VBox"]
+custom_minimum_size = Vector2(320, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "SETTINGS"
+
+[node name="LeaderboardButton" type="Button" parent="Home/VBox"]
+custom_minimum_size = Vector2(320, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "LEADERBOARD"
+
+[node name="AboutButton" type="Button" parent="Home/VBox"]
+custom_minimum_size = Vector2(320, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "ABOUT"
+
+[node name="SettingsPage" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Center" type="CenterContainer" parent="SettingsPage"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="SettingsPage/Center"]
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Header" type="Label" parent="SettingsPage/Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 48
+text = "SETTINGS"
+horizontal_alignment = 1
+
+[node name="MusicLabel" type="Label" parent="SettingsPage/Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "MUSIC"
+
+[node name="MusicSlider" type="HSlider" parent="SettingsPage/Center/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+min_value = 0.0
+max_value = 100.0
+step = 1.0
+value = 100.0
+
+[node name="SfxLabel" type="Label" parent="SettingsPage/Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "SFX"
+
+[node name="SfxSlider" type="HSlider" parent="SettingsPage/Center/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+min_value = 0.0
+max_value = 100.0
+step = 1.0
+value = 100.0
+
+[node name="ColorLabel" type="Label" parent="SettingsPage/Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "CORE COLOR"
+
+[node name="ColorGrid" type="GridContainer" parent="SettingsPage/Center/VBox"]
+layout_mode = 2
+columns = 4
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 16
+
+[node name="CpuPreview" type="Label" parent="SettingsPage/Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "CPU color: "
+horizontal_alignment = 1
+
+[node name="BackButton" type="Button" parent="SettingsPage"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 176.0
+offset_bottom = 84.0
+theme_override_font_sizes/font_size = 24
+text = "< BACK"
+
+[node name="LeaderboardPage" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Center" type="CenterContainer" parent="LeaderboardPage"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="LeaderboardPage/Center"]
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Header" type="Label" parent="LeaderboardPage/Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 48
+text = "LEADERBOARD"
+horizontal_alignment = 1
+
+[node name="Rows" type="VBoxContainer" parent="LeaderboardPage/Center/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BackButton" type="Button" parent="LeaderboardPage"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 176.0
+offset_bottom = 84.0
+theme_override_font_sizes/font_size = 24
+text = "< BACK"
+
+[node name="AboutPage" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Center" type="CenterContainer" parent="AboutPage"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="AboutPage/Center"]
+custom_minimum_size = Vector2(600, 0)
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Header" type="Label" parent="AboutPage/Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 48
+text = "ABOUT"
+horizontal_alignment = 1
+
+[node name="Body" type="Label" parent="AboutPage/Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "PulsarX is a minimalist real-time strategy game.
+
+Your cores continuously emit units along the tracks. Tap and hold a junction to claim it and redirect the flow of units toward enemy cores.
+
+Whittle an enemy core down to zero to capture it. Capture every enemy core to win — but the CPU is doing the same to you."
+autowrap_mode = 2
+
+[node name="BackButton" type="Button" parent="AboutPage"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 176.0
+offset_bottom = 84.0
+theme_override_font_sizes/font_size = 24
+text = "< BACK"

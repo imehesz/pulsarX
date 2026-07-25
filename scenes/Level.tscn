@@ -109,6 +109,12 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 28
 text = "RESTART"
 
+[node name="MenuButton" type="Button" parent="UI/GameOver/Center/VBox"]
+custom_minimum_size = Vector2(220, 64)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "MENU"
+
 [node name="ZoomControls" type="VBoxContainer" parent="UI"]
 anchors_preset = 3
 anchor_left = 1.0

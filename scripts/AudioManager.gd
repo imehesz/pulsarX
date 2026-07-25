@@ -9,7 +9,8 @@ extends Node
 ##   sfx/junction_switch.wav|ogg - junction toggled
 ##   sfx/game_win.wav|ogg        - victory sting
 ##   sfx/game_lose.wav|ogg       - defeat sting
-##   music/ambient_loop.ogg      - looping background track
+##   music/pulsarx_music_menu.ogg        - main menu loop
+##   music/pulsarx_morning-space-whisper.ogg - gameplay loop
 
 const SFX_DIR := "res://assets/audio/sfx/"
 const MUSIC_DIR := "res://assets/audio/music/"
@@ -34,8 +35,6 @@ func _ready() -> void:
 	_music_player.bus = "Music" if AudioServer.get_bus_index("Music") != -1 else "Master"
 	add_child(_music_player)
 
-	play_music("ambient_loop")
-
 
 func play_sfx(sfx_name: String) -> void:
 	var stream := _load_audio(SFX_DIR, sfx_name)
@@ -55,6 +54,10 @@ func play_music(track_name: String) -> void:
 		stream.loop = true
 	_music_player.stream = stream
 	_music_player.play()
+
+
+func stop_music() -> void:
+	_music_player.stop()
 
 
 func _load_audio(dir: String, track_name: String) -> AudioStream:
