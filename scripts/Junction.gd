@@ -9,9 +9,10 @@ class_name Junction
 ## NEW MECHANICS:
 ## - Triangles rotate continuously (360°/~20s) regardless of claim status
 ## - Units arriving are absorbed and circle as particles (max 10 visual per color)
-## - Release triggers when triangle aligns with a path direction
-## - During release: rotation stops, only owner's dots are released, enemy dots destroyed
-## - Unclaimed junctions hold dots indefinitely
+## - When the triangle aligns with a path, an OWNED junction pauses for
+##   RELEASE_DURATION (5s), releases its own particles that way, and destroys
+##   the enemy's collected particles; then resumes after a short cooldown
+## - Neutral junctions hold dots indefinitely (no release)
 ## - Cannot claim during release state
 
 signal claim_completed(junction: Junction, faction: int)
@@ -20,6 +21,8 @@ const CLAIM_TIME: float = 2.0
 const ROTATION_SPEED: float = 360.0 / 20.0  # degrees per second
 const MAX_VISUAL_DOTS: int = 10  # per faction
 const RELEASE_ANGLE_TOLERANCE: float = 5.0  # degrees
+const RELEASE_DURATION: float = 5.0  # seconds the arrow pauses on a path to release
+const RELEASE_COOLDOWN: float = 1.0  # seconds before the next release can trigger
 const DOT_CIRCLE_RADIUS: float = 60.0
 const DOT_CIRCLE_SPEED: float = 2.0  # radians per second
 
@@ -43,8 +46,8 @@ var _claim_progress: float = 0.0
 var _claiming_faction: int = GameState.Faction.NEUTRAL
 var _tween: Tween = null
 var _current_rotation: float = 0.0
-var _last_release_time: float = 0.0
-var _release_cooldown: float = 1.0  # Minimum time between releases
+var _release_timer: float = 0.0  # counts down the 5s release dwell
+var _cooldown_remaining: float = 0.0  # game-time cooldown between releases
 var _visual_dots: Dictionary = {
 	GameState.Faction.PLAYER: [],
 	GameState.Faction.ENEMY: []
@@ -90,19 +93,28 @@ func cancel_player_claim() -> void:
 
 
 func _process(delta: float) -> void:
+	# Cooldown between releases (game time, respects pausing).
+	if _cooldown_remaining > 0.0:
+		_cooldown_remaining -= delta
+
 	# Handle rotation (only when not releasing)
 	if not is_releasing and arrow != null:
 		_current_rotation += ROTATION_SPEED * delta
 		if _current_rotation >= 360.0:
 			_current_rotation -= 360.0
 		arrow.rotation = deg_to_rad(_current_rotation)
-		
+
 		# Check for release alignment
 		_check_release_alignment()
-	
+	elif is_releasing:
+		# Paused on a path, releasing particles for RELEASE_DURATION seconds.
+		_release_timer -= delta
+		if _release_timer <= 0.0:
+			_end_release()
+
 	# Update dot circling animation
 	_update_dot_positions(delta)
-	
+
 	# Handle claiming (both player and CPU)
 	if not is_releasing and _claiming_faction != GameState.Faction.NEUTRAL:
 		_claim_progress += delta / CLAIM_TIME
@@ -197,24 +209,18 @@ func _update_dot_positions(delta: float) -> void:
 func _check_release_alignment() -> void:
 	if connected_nodes.is_empty() or is_releasing:
 		return
-	
-	# Check cooldown - don't release too frequently
-	var current_time = Time.get_time_dict_from_system()
-	var current_seconds = current_time.hour * 3600 + current_time.minute * 60 + current_time.second
-	if current_seconds - _last_release_time < _release_cooldown:
+
+	# Cooldown between releases (game time).
+	if _cooldown_remaining > 0.0:
 		return
-	
-	# Only release if we have collected units (or if neutral, check if we have any units)
-	var has_units = false
-	if owner_faction != GameState.Faction.NEUTRAL:
-		has_units = collected_units[owner_faction].size() > 0
-	else:
-		# For neutral junctions, check if we have any units at all
-		has_units = collected_units[GameState.Faction.PLAYER].size() > 0 or collected_units[GameState.Faction.ENEMY].size() > 0
-	
-	if not has_units:
+
+	# Only an owned junction releases its particles. Neutral junctions just
+	# hold whatever they collect until someone claims them.
+	if owner_faction == GameState.Faction.NEUTRAL:
+		return
+	if collected_units[owner_faction].is_empty():
 		return  # Don't release empty junctions
-	
+
 	# Check if arrow points toward any connected node
 	for i in range(connected_nodes.size()):
 		var target = connected_nodes[i]
@@ -225,9 +231,8 @@ func _check_release_alignment() -> void:
 		var angle_diff: float = abs(_current_rotation - target_angle)
 		if angle_diff > 180.0:
 			angle_diff = 360.0 - angle_diff
-		
+
 		if angle_diff <= RELEASE_ANGLE_TOLERANCE:
-			_last_release_time = current_seconds
 			_start_release(target, direction)
 			break
 
@@ -236,33 +241,23 @@ func _start_release(target: Node2D, direction: Vector2) -> void:
 	is_releasing = true
 	release_target = target
 	release_direction = direction
+	_release_timer = RELEASE_DURATION
 
 	# Stop rotation — sync _current_rotation so there's no jump on resume
 	arrow.rotation = direction.angle()
 	_current_rotation = fmod(rad_to_deg(direction.angle()) + 360.0, 360.0)
-	
-	# Release owner's units
+
+	# Release owner's units toward the path the arrow is pointing at.
 	_release_owner_units()
-	
-	# Destroy enemy units
+
+	# Destroy the enemy's collected units.
 	_destroy_enemy_units()
-	
-	# Resume rotation after a brief pause using a timer
-	var timer = Timer.new()
-	timer.wait_time = 0.5
-	timer.one_shot = true
-	timer.timeout.connect(_on_release_timer_timeout)
-	add_child(timer)
-	timer.start()
 
 
-func _on_release_timer_timeout() -> void:
+func _end_release() -> void:
 	is_releasing = false
 	release_target = null
-	# Remove the timer
-	for child in get_children():
-		if child is Timer and child.one_shot:
-			child.queue_free()
+	_cooldown_remaining = RELEASE_COOLDOWN
 
 
 func _release_owner_units() -> void:

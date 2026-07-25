@@ -1,53 +1,24 @@
 extends Node2D
 class_name Level
-## Main scene. Builds the map graph (cores, junctions, tracks), wires up
-## routing, draws track lines, and watches for win/loss.
+## Main scene. Builds the map graph (cores, junctions, tracks) from the
+## selected LevelCatalog definition, wires up routing, draws track lines,
+## and watches for win/loss.
 
 const CoreScene := preload("res://scenes/Core.tscn")
 const JunctionScene := preload("res://scenes/Junction.tscn")
 
-# --- Map definition (positions in a 720x1280 portrait reference space) ---
-# Each core: id, position, faction, optional stat overrides.
-const CORES := [
-	{"id": "player", "pos": Vector2(360, 1100), "faction": GameState.Faction.PLAYER, "health": 30},
-	{"id": "enemy", "pos": Vector2(360, 180), "faction": GameState.Faction.ENEMY, "health": 30},
-	{"id": "neutral_w", "pos": Vector2(150, 640), "faction": GameState.Faction.NEUTRAL, "health": 15},
-	{"id": "neutral_e", "pos": Vector2(570, 640), "faction": GameState.Faction.NEUTRAL, "health": 15},
-]
-
-const JUNCTIONS := [
-	{"id": "j_mid", "pos": Vector2(360, 640)},
-	{"id": "j_nw", "pos": Vector2(200, 420)},
-	{"id": "j_ne", "pos": Vector2(520, 420)},
-	{"id": "j_sw", "pos": Vector2(200, 860)},
-	{"id": "j_se", "pos": Vector2(520, 860)},
-]
-
-# Directed edges. Units flow from "from" toward "to" when routed that way.
-# Cores push units to their outgoing targets; junctions pick one of their
-# connected_nodes as the active target.
-const EDGES := [
-	["player", "j_sw"],
-	["player", "j_se"],
-	["enemy", "j_nw"],
-	["enemy", "j_ne"],
-	["j_sw", "j_mid"],
-	["j_se", "j_mid"],
-	["j_nw", "j_mid"],
-	["j_ne", "j_mid"],
-	["j_sw", "neutral_w"],
-	["j_se", "neutral_e"],
-	["j_nw", "neutral_w"],
-	["j_ne", "neutral_e"],
-	["j_mid", "enemy"],
-	["j_mid", "player"],
-	["neutral_w", "j_mid"],
-	["neutral_e", "j_mid"],
-]
+# The selected level definition (cores/junctions/edges/flags), read in _ready.
+var _def: Dictionary = {}
 
 var _nodes: Dictionary = {}  # id -> Core or Junction
 var _cores: Array[Core] = []
 var _junctions: Array[Junction] = []
+
+# Tutorial hint nodes (Level 1 only).
+var _hint_label: Label = null
+var _hint_line: Line2D = null
+var _hint_time: float = 0.0
+var _hint_base_pos: Vector2 = Vector2.ZERO
 
 @onready var cores_container: Node2D = $Cores
 @onready var junctions_container: Node2D = $Junctions
@@ -55,16 +26,21 @@ var _junctions: Array[Junction] = []
 @onready var tracks: Node2D = $Tracks
 @onready var hud: CanvasLayer = $UI
 @onready var camera: Camera2D = $Camera2D
+@onready var cpu_ai: CpuAI = $CpuAI
 
 
 func _ready() -> void:
+	_def = LevelCatalog.get_level(GameState.current_level_index)
 	_build_graph()
 	_draw_tracks()
+	cpu_ai.claims_enabled = _def.get("cpu_claims", true)
 	for core in _cores:
 		core.faction_changed.connect(_on_core_faction_changed)
 	GameState.game_over.connect(_on_game_over)
 	camera.make_current()
 	AudioManager.play_music("pulsarx_morning-space-whisper")
+	if _def.get("tutorial", false):
+		_setup_tutorial_hint()
 
 
 const TAP_RADIUS: float = 80.0  # whole circle + comfortable touch margin; world units
@@ -202,19 +178,20 @@ func _nearest_junction(world_pos: Vector2) -> Junction:
 
 
 func _build_graph() -> void:
-	for def in CORES:
+	for def in _def["cores"]:
 		var core: Core = CoreScene.instantiate()
 		core.name = def["id"]
 		core.position = def["pos"]
 		core.faction = def["faction"]
 		core.start_health = def.get("health", 20)
-		core.max_health = max(core.max_health, core.start_health)
+		core.max_health = max(def.get("max_health", core.max_health), core.start_health)
+		core.regeneration_rate = def.get("regen", core.regeneration_rate)
 		cores_container.add_child(core)
 		core.setup(unit_pool)
 		_nodes[def["id"]] = core
 		_cores.append(core)
 
-	for def in JUNCTIONS:
+	for def in _def["junctions"]:
 		var junction: Junction = JunctionScene.instantiate()
 		junction.name = def["id"]
 		junction.position = def["pos"]
@@ -223,7 +200,7 @@ func _build_graph() -> void:
 		_junctions.append(junction)
 
 	# Wire outgoing connections.
-	for edge in EDGES:
+	for edge in _def["edges"]:
 		var from_node: Node2D = _nodes[edge[0]]
 		var to_node: Node2D = _nodes[edge[1]]
 		if from_node is Core:
@@ -239,12 +216,64 @@ func _build_graph() -> void:
 
 
 func _draw_tracks() -> void:
-	for edge in EDGES:
+	for edge in _def["edges"]:
 		var line := Line2D.new()
 		line.points = [_nodes[edge[0]].position, _nodes[edge[1]].position]
 		line.default_color = Color(1, 1, 1, 0.15)
 		line.width = 3.0
 		tracks.add_child(line)
+
+
+# --- Tutorial hint (Level 1) ---
+
+# Always the original blue, independent of the player's chosen color.
+const HINT_BLUE := Color(0.25, 0.75, 1.0)
+
+func _setup_tutorial_hint() -> void:
+	var junction := _nodes.get("j_mid") as Junction
+	if junction == null:
+		return
+	var jp := junction.position
+	# Pointer line from beside the junction toward it.
+	_hint_line = Line2D.new()
+	_hint_line.points = [jp + Vector2(180, 120), jp + Vector2(40, 26)]
+	_hint_line.default_color = HINT_BLUE
+	_hint_line.width = 1.5
+	add_child(_hint_line)
+	# Floating/glowing instruction label near the junction.
+	_hint_label = Label.new()
+	_hint_label.text = "Claim a Junction Point\nTAP + HOLD for 2 secs"
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_label.add_theme_font_size_override("font_size", 24)
+	_hint_label.add_theme_color_override("font_color", HINT_BLUE)
+	add_child(_hint_label)
+	_hint_base_pos = jp + Vector2(120, 150)
+	_hint_label.position = _hint_base_pos
+	# Remove the hint once the player claims the junction.
+	junction.claim_completed.connect(_on_tutorial_claimed)
+
+
+func _on_tutorial_claimed(_junction: Junction, faction: int) -> void:
+	if faction != GameState.Faction.PLAYER:
+		return
+	if _hint_label != null:
+		_hint_label.queue_free()
+		_hint_label = null
+	if _hint_line != null:
+		_hint_line.queue_free()
+		_hint_line = null
+
+
+func _process(delta: float) -> void:
+	if _hint_label == null:
+		return
+	_hint_time += delta
+	# Gentle float + glow pulse, same feel as the menu buttons.
+	_hint_label.position = _hint_base_pos + Vector2(0, sin(_hint_time * 2.0) * 8.0)
+	var t := (sin(_hint_time * 3.0) + 1.0) * 0.5
+	var c: Color = HINT_BLUE
+	c.a = lerpf(0.5, 1.0, t)
+	_hint_label.add_theme_color_override("font_color", c)
 
 
 func _on_core_faction_changed(_core: Core) -> void:
@@ -267,6 +296,9 @@ func _check_game_over() -> void:
 
 func _on_game_over(winner: int) -> void:
 	AudioManager.play_sfx("game_win" if winner == GameState.Faction.PLAYER else "game_lose")
+	if winner == GameState.Faction.PLAYER:
+		# Winning level N unlocks level N+1 (index is 0-based).
+		Settings.unlock_level(GameState.current_level_index + 2)
 	hud.show_game_over(winner)
 
 

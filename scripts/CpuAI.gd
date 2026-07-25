@@ -7,6 +7,10 @@ class_name CpuAI
 
 @export var evaluation_interval: float = 2.5
 
+## When false the CPU never claims junctions (Level 1 tutorial), though its
+## cores still emit units along the tracks.
+var claims_enabled: bool = true
+
 var _level: Level
 var _timer: Timer
 var _claiming: Junction = null  # junction currently being claimed
@@ -42,6 +46,8 @@ func _process(delta: float) -> void:
 
 
 func _evaluate() -> void:
+	if not claims_enabled:
+		return
 	if _claiming != null:
 		return  # still channeling a previous claim
 	var reachable := _reachable_junctions()

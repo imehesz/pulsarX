@@ -30,6 +30,9 @@ const PLAYER_PALETTE: Array[Color] = [
 
 const UNIT_SPEED: float = 120.0  # pixels per second, tuned later
 
+## Which catalog level to load; set by MainMenu before entering Level.tscn.
+var current_level_index: int = 0
+
 signal game_over(winner_faction: int)
 
 

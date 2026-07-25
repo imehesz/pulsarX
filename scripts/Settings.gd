@@ -9,6 +9,7 @@ const MAX_SCORES := 10
 var music_volume: float = 1.0  # linear 0.0–1.0
 var sfx_volume: float = 1.0
 var player_color_index: int = 0
+var unlocked_levels: int = 1  # Level 1 open by default (1–9)
 
 var _scores: Array = []  # Array of { points: int, datetime: String }
 
@@ -85,6 +86,15 @@ func get_scores() -> Array:
 	return _scores
 
 
+# --- Level progress ---
+
+## Unlock levels up to `index` (1-based count). Winning level N calls this
+## with N+1 so the next box opens. Clamped to the 9-level catalog.
+func unlock_level(count: int) -> void:
+	unlocked_levels = clampi(maxi(unlocked_levels, count), 1, 9)
+	save_settings()
+
+
 # --- Persistence ---
 
 func save_settings() -> void:
@@ -92,6 +102,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("color", "player_color_index", player_color_index)
+	cfg.set_value("progress", "unlocked_levels", unlocked_levels)
 	cfg.set_value("leaderboard", "scores", _scores)
 	cfg.save(SAVE_PATH)
 
@@ -103,4 +114,5 @@ func load_settings() -> void:
 	music_volume = cfg.get_value("audio", "music_volume", 1.0)
 	sfx_volume = cfg.get_value("audio", "sfx_volume", 1.0)
 	player_color_index = cfg.get_value("color", "player_color_index", 0)
+	unlocked_levels = cfg.get_value("progress", "unlocked_levels", 1)
 	_scores = cfg.get_value("leaderboard", "scores", [])
